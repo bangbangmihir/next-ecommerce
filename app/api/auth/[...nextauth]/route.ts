@@ -3,6 +3,26 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "../../../../db/config";
 import bcrypt from "bcrypt"
+import type { User as NextAuthUser } from "next-auth";
+import type { AdapterUser } from "next-auth/adapters";
+
+declare module "next-auth" {
+  interface User {
+    role?: string;
+  }
+  interface Session {
+    user: {
+      role?: string;
+      [key: string]: any;
+    };
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    role?: string;
+  }
+}
 
 
 
@@ -41,6 +61,23 @@ const handler = NextAuth({
 
   pages: {
     signIn: "/signin",
+  },
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.role = user?.role || "USER";
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      if (token) {
+        session.user.role = token.role;
+      }
+      return session;
+    },
+    async redirect({ url, baseUrl }) {
+      return baseUrl;
+    },
   },
 })
 

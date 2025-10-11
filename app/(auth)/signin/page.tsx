@@ -33,6 +33,13 @@ export default function SignInPage() {
 
     if (res?.error) {
       setError(res.error);
+      return;
+    }
+    const sessionRes = await fetch("/api/auth/session");
+    const session = await sessionRes.json();
+
+    if (session?.user?.role === "ADMIN") {
+      router.push("/admin/dashboard");
     } else {
       router.push("/");
     }
