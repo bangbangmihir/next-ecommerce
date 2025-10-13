@@ -1,10 +1,8 @@
-import NextAuth from "next-auth"
-import CredentialsProvider from "next-auth/providers/credentials"
+import NextAuth, { NextAuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "../../../../db/config";
-import bcrypt from "bcrypt"
-import type { User as NextAuthUser } from "next-auth";
-import type { AdapterUser } from "next-auth/adapters";
+import bcrypt from "bcrypt";
 
 declare module "next-auth" {
   interface User {
@@ -24,37 +22,37 @@ declare module "next-auth/jwt" {
   }
 }
 
-
-
-const handler = NextAuth({
+export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   secret: process.env.NEXTAUTH_SECRET,
   session: { strategy: "jwt" },
-
   providers: [
     CredentialsProvider({
       name: "Credentials",
       credentials: {
         email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error("Please enter both email and password")
+          throw new Error("Please enter both email and password");
         }
 
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email }
-        })
+          where: { email: credentials.email },
+        });
 
         if (!user || !user.password) {
-          throw new Error("User not found")
+          throw new Error("User not found");
         }
 
-        const isValid = await bcrypt.compare(credentials.password, user.password)
-        if (!isValid) throw new Error("Invalid password")
+        const isValid = await bcrypt.compare(
+          credentials.password,
+          user.password
+        );
+        if (!isValid) throw new Error("Invalid password");
 
-        return user
+        return user;
       },
     }),
   ],
@@ -62,23 +60,22 @@ const handler = NextAuth({
   pages: {
     signIn: "/signin",
   },
+
   callbacks: {
     async jwt({ token, user }) {
-      if (user) {
-        token.role = user?.role || "USER";
-      }
+      if (user) token.role = user.role || "USER";
       return token;
     },
     async session({ session, token }) {
-      if (token) {
-        session.user.role = token.role;
-      }
+      if (token) session.user.role = token.role;
       return session;
     },
-    async redirect({ url, baseUrl }) {
+    async redirect({ baseUrl }) {
       return baseUrl;
     },
   },
-})
+};
 
-export { handler as GET, handler as POST }
+const handler = NextAuth(authOptions);
+
+export { handler as GET, handler as POST };
